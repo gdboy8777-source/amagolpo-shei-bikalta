@@ -36,6 +36,8 @@ jobs:
         run: |
           npx tsc --noEmit -p .
           npx tsx scripts/check.ts | tail -60
+          # every narrated line / paragraph must sit inside its real spoken window – fails the build otherwise
+          npx tsx scripts/syncaudit.ts
       - id: p
         run: echo "matrix=$(node scripts/plan.mjs $CHUNKS)" >> "$GITHUB_OUTPUT"
 
@@ -102,6 +104,12 @@ jobs:
           ls chunks | sort
           for f in $(ls chunks | sort); do echo "file 'chunks/$f'"; done > list.txt
           ffmpeg -y -f concat -safe 0 -i list.txt -c copy video-only.mp4
+          # frame-exact guard: the joined video must have exactly one frame per timeline frame (constant 30 fps),
+          # otherwise picture and narration would slowly drift apart
+          EXPECT=$(npx tsx scripts/frames.ts | tail -1)
+          GOT=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 video-only.mp4)
+          echo "frames expected=$EXPECT got=$GOT"
+          [ "$EXPECT" = "$GOT" ] || { echo "FRAME COUNT MISMATCH"; exit 1; }
       - name: Mix audio (narration dominant, music ~30 dB under and ducked) and mux
         run: |
           mkdir -p out
