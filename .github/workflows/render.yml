@@ -95,6 +95,8 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v4
         with: { pattern: chunk-*, path: chunks, merge-multiple: true }
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Join chunks
         run: |
           ls chunks | sort
