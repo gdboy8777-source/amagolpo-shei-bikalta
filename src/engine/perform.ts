@@ -185,7 +185,11 @@ export function emotionAt(tl: Timeline, id: string, f: number): Emotion {
 }
 
 /** continuous face controls: smooth transitions between keyed emotions, mixed feelings, personality scaling */
+/** thumbnails only: force an expression on an actor (id -> emotion) */
+export const FACE_OVERRIDE: Record<string, Emotion | undefined> = {};
 export function faceAt(tl: Timeline, id: string, f: number): { face: Face; emo: Emotion } {
+  const ov = FACE_OVERRIDE[id];
+  if (ov) return { face: FACES[ov], emo: ov };
   const keys = tl.by[id].emos;
   const prof = tl.profiles[id];
   const ctrl = (i: number): Face => {
