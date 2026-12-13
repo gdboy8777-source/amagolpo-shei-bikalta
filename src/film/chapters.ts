@@ -148,10 +148,10 @@ export const CHAPTERS: Chapter[] = [
   // ── 7. packing ──
   {
     key: "packing", title: "ঘর ছাড়ার সকাল", scene: "village", p0: 23, p1: 33,
-    roles: [abba("door-step"), amma("kitchen", { props: ["basket"] }), bhai("pidi"), choto("yard-right", { bag: true, props: ["book"] })],
+    roles: [abba("door-step"), amma("kitchen", { props: ["basket"] }), bhai("yard-center"), choto("yard-right", { bag: true, props: ["book"] })],
     beats: [
       N(23),
-      par(walk("amma", "yard-center"), N(24)),
+      par(N(24), react("amma", "sigh", 50), look("bhai", "door", 60)),
       par(N(25), emo("choto", "worried")),
       N(26, "জিগাইলো,"), S(26, "choto", "abba", "আব্বা, আমরা কি নানুবাড়ি যাইতেছি?", { emo: "worried" }),
       par(N(27), emo("abba", "sad"), look("abba", "sky", 80)),
@@ -160,7 +160,7 @@ export const CHAPTERS: Chapter[] = [
       N(30, "আমি কইলাম,"), S(30, "bhai", "choto", "গাছ আবার সঙ্গে নেয় কেমনে?", { emo: "tired" }),
       N(31, "ও কইলো,"), S(31, "choto", "bhai", "তাইলে আমরা আবার আইসা লাগামু।", { emo: "sad" }),
       N(32, "আমি কইলাম,"), S(32, "bhai", "choto", "হ, আবার লাগামু।", { emo: "forced-smile" }),
-      par(N(33), walk("choto", exitR(0)), seq(wait(30), walk("amma", exitR(1))), seq(wait(60), walk("bhai", exitR(2))), seq(wait(90), walk("abba", exitR(3)))),
+      par(N(33), walk("amma", exitR(0)), seq(wait(30), walk("choto", exitR(1))), seq(wait(60), walk("bhai", exitR(2))), seq(wait(90), walk("abba", exitR(3)))),
     ],
   },
   // ── 8. Dhaka: the first months ──

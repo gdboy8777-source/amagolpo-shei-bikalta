@@ -75,7 +75,7 @@ export const villageNight: SceneDef = {
   time: "রাত",
   Overlay: ({ ctx }: { ctx: SceneCtx }) => (
     <g>
-      {night("vn", 0.58)}
+      {night("vn", 0.5)}
       {lantern(640, 760, ctx.f)}
       <circle cx={1500} cy={150} r={54} fill="#f6efd0" opacity={0.9} />
     </g>
@@ -90,7 +90,7 @@ export const laneNight: SceneDef = {
   time: "রাত",
   Overlay: ({ ctx }: { ctx: SceneCtx }) => (
     <g>
-      {night("ln", 0.55)}
+      {night("ln", 0.42)}
       {lantern(1175, 640, ctx.f)}
     </g>
   ),
@@ -138,8 +138,8 @@ const StationBack = (isNight: boolean): SceneDef["Back"] =>
           <rect key={x} x={x} y={272} width={30} height={560} fill="#8a6a50" stroke={INK} strokeWidth={5} />
         ))}
         <Sign x={640} y={300} w={640} h={96} text="রেলস্টেশন" bg="#2f5f8a" fg="#fff3df" size={58} />
-        <circle cx={1560} cy={340} r={46} fill="#fffaf0" stroke={INK} strokeWidth={6} />
-        <path d={`M 1560,340 L 1560,306 M 1560,340 l ${22 * Math.cos(f / 300)},${22 * Math.sin(f / 300)}`} stroke={INK} strokeWidth={5} />
+        <circle cx={1800} cy={340} r={46} fill="#fffaf0" stroke={INK} strokeWidth={6} />
+        <path d={`M 1800,340 L 1800,306 M 1800,340 l ${22 * Math.cos(f / 300)},${22 * Math.sin(f / 300)}`} stroke={INK} strokeWidth={5} />
       </g>
     );
   };
@@ -256,7 +256,7 @@ export const thana: SceneDef = {
   spots: [
     { id: "desk", kind: "stand", x: 1160, y: 836, face: -1, counter: true, why: "ডেস্কের ওপাশে বসে সাধারণ ডায়েরি লিখছেন", roles: ["*"] },
     { id: "front-L", kind: "stand", x: 780, y: 950, face: 1, why: "ডেস্কের সামনে দাঁড়িয়ে অভিযোগ জানাচ্ছে", roles: ["*"] },
-    { id: "front-M", kind: "stand", x: 640, y: 985, face: 1, why: "পাশে দাঁড়িয়ে আছে", roles: ["*"] },
+    { id: "front-M", kind: "stand", x: 500, y: 985, face: 1, why: "পাশে দাঁড়িয়ে আছে", roles: ["*"] },
     { id: "front-R", kind: "stand", x: 1540, y: 950, face: -1, why: "ডেস্কের ডান পাশে", roles: ["*"] },
     { id: "bench", kind: "sit", x: 330, y: 940, seatH: 88, face: 1, why: "অপেক্ষার বেঞ্চে বসে আছে", roles: ["*"] },
   ],
