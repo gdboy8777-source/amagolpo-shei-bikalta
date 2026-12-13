@@ -579,9 +579,25 @@ export function actorFrame(tl: Timeline, id: string, f: number): ActorFrame {
   const line = tl.lines.find((l) => l.who === id && f >= l.start && f <= l.end);
   let mouth: { shape: MouthShape; speaking: boolean } = { shape: "closed", speaking: false };
   if (line) {
-    const u = (f - line.start) / Math.max(1, line.end - line.start);
-    const idx = clamp(Math.floor(u * line.visemes.length), 0, line.visemes.length - 1);
-    mouth = { shape: line.visemes[idx], speaking: true };
+    // mouth follows the real voice: closed in the narrator's pauses, visemes spread over the *spoken* time only
+    const gaps = line.gaps ?? [];
+    let inGap = false;
+    let gapBefore = 0;
+    let gapTotal = 0;
+    for (const [a, b] of gaps) {
+      gapTotal += b - a;
+      if (f >= b) gapBefore += b - a;
+      else if (f >= a) {
+        inGap = true;
+        gapBefore += f - a;
+      }
+    }
+    if (!inGap) {
+      const spoken = Math.max(1, line.end - line.start - gapTotal);
+      const u = (f - line.start - gapBefore) / spoken;
+      const idx = clamp(Math.floor(u * line.visemes.length), 0, line.visemes.length - 1);
+      mouth = { shape: line.visemes[idx], speaking: true };
+    }
   }
   const env = (() => {
     const l = tl.lines.find((x) => x.who === id && f >= x.start - 4 && f <= x.end + 8);

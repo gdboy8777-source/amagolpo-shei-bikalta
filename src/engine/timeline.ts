@@ -26,6 +26,7 @@ export interface LineRec {
   mix?: number;
   visemes: MouthShape[];
   cue: boolean; // timing comes from supplied audio
+  gaps?: [number, number][]; // real pauses inside the line (frames) – the mouth closes there
 }
 export interface NarrRec {
   f0: number;
@@ -158,7 +159,7 @@ export interface InitState {
   stand: Pt;
 }
 export interface AudioCues {
-  cues: { start: number; end: number }[];
+  cues: { start: number; end: number; gaps?: [number, number][] }[];
   durationFrames: number;
   src?: string;
 }
@@ -284,6 +285,10 @@ export function compile(storyKey: string, seed: number, opts: CompileOpts = {}):
   let cueIdx = 0;
   const openHold: Record<number, HoldRec> = {};
   const audio = opts.audio;
+  // narration deadline for walking: a walk that belongs to a narrated beat is sped up (up to MAX_BOOST) so the person
+  // is in place by the time the narrator has finished that beat – never left to arrive late.
+  let walkDeadline: number | null = null;
+  const MAX_BOOST = 1.75;
   const pending = new Set<string>(); // par-siblings whose walk is not planned yet: they will yield / reroute when they are planned
 
   const sc = (id: string, p: Pt) => depthScale(scene, p.y) * specOf[id].scale;
@@ -375,13 +380,13 @@ export function compile(storyKey: string, seed: number, opts: CompileOpts = {}):
     return null;
   };
 
-  const buildMove = (who: string, path: Pt[], t0: number, floatsFrom: boolean, floatsTo: boolean, wait: number): MoveRec => {
+  const buildMove = (who: string, path: Pt[], t0: number, floatsFrom: boolean, floatsTo: boolean, wait: number, boost = 1): MoveRec => {
     const d = D[who];
     const p = prof[who];
     const a = path[0];
     const b = path[path.length - 1];
     const sMin = Math.min(sc(who, a), sc(who, b));
-    const geo: MoveGeo = makeGeo(path, t0 + 6, 6.2 * sMin * p.speed);
+    const geo: MoveGeo = makeGeo(path, t0 + 6, 6.2 * sMin * p.speed * boost);
     const lat = (q: Pt) => (20 * d.w + 8) * sc(who, q);
     const { steps, M } = planSteps(geo, lat, 62 * d.leg * p.stepScale * sMin, p.leadFoot);
     return { who, kind: "walk", f0: t0, f1: Math.ceil(geo.t0 + geo.T), from: a, to: b, fromFloats: floatsFrom, floats: floatsTo, geo, steps, M, wait };
@@ -468,6 +473,14 @@ export function compile(storyKey: string, seed: number, opts: CompileOpts = {}):
     if (mv.wait > 0) {
       if (firstBlock && ids.includes(firstBlock)) by[who].looks.push({ who, f0: tt + 2, f1: mv.f0 + 4, target: firstBlock, why: "yield" });
       minds.push({ who, f0: tt, f1: mv.f0, goal: "পথ খালি হওয়ার অপেক্ষা (yield)", attention: firstBlock, role: "yielding" });
+    }
+    const dl = walkDeadline ?? audio?.cues[cueIdx]?.start ?? null;
+    if (dl !== null && !best.conf && mv.geo && mv.f1 > dl && dl - mv.f0 > 18) {
+      const boost = clamp((mv.f1 - mv.f0) / (dl - mv.f0), 1, MAX_BOOST);
+      if (boost > 1.02) {
+        const fast = buildMove(who, mv.geo.path, mv.f0, s.floats, floatsDest, mv.wait, boost);
+        if (!firstConflict(who, fast)) mv = fast;
+      }
     }
     by[who].moves.push(mv);
     minds.push({ who, f0: mv.f0, f1: mv.f1, goal: "হেঁটে যাচ্ছে", attention: null, role: "mover" });
@@ -621,7 +634,7 @@ export function compile(storyKey: string, seed: number, opts: CompileOpts = {}):
         let to: string[];
         if (a.to === undefined) to = ids.filter((i) => i !== a.who && st[i]?.visible);
         else to = Array.isArray(a.to) ? a.to : [a.to];
-        const rec: LineRec = { id: lines.length, who: a.who, to, start, end, text, emo: a.emo, emo2: a.emo2, mix: a.mix, visemes: visemes(text), cue: !!cue };
+        const rec: LineRec = { id: lines.length, who: a.who, to, start, end, text, emo: a.emo, emo2: a.emo2, mix: a.mix, visemes: visemes(text), cue: !!cue, gaps: cue?.gaps };
         lines.push(rec);
         if (a.emo) {
           addEmo(a.who, start - 4, a.emo, a.emo2, a.mix ?? 0.35);
@@ -951,14 +964,31 @@ export function compile(storyKey: string, seed: number, opts: CompileOpts = {}):
       case "wait":
         return t + a.frames;
       case "par": {
+        // A beat that contains narration/dialogue starts exactly when that speech starts (never earlier, in the
+        // pause before it) and its movement has to finish inside the speech window.
+        const speechIn = (x: Action): number => (x.t === "narrate" || x.t === "say" ? 1 : x.t === "par" || x.t === "seq" ? x.actions.reduce((n, y) => n + speechIn(y), 0) : 0);
+        const nSpeech = speechIn(a);
+        let tp = t;
+        const prevDeadline = walkDeadline;
+        if (audio && nSpeech > 0 && audio.cues[cueIdx]) {
+          tp = Math.max(t, audio.cues[cueIdx].start);
+          const last = audio.cues[Math.min(audio.cues.length - 1, cueIdx + nSpeech - 1)];
+          walkDeadline = last.end;
+        }
         const movers = a.actions.filter((x) => x.t === "walk" || x.t === "enter").map((x) => (x as { who: string }).who);
         movers.forEach((m) => pending.add(m));
         const ends = a.actions.map((x) => {
           if (x.t === "walk" || x.t === "enter") pending.delete((x as { who: string }).who);
-          return doA(x, t);
+          return { x, e: doA(x, tp) };
         });
         movers.forEach((m) => pending.delete(m));
-        return Math.max(t, ...ends);
+        walkDeadline = prevDeadline;
+        if (nSpeech > 0 && audio) {
+          // slow ambient business (eating, drinking, writing, waiting) must not push the next narrated beat late
+          const speechEnd = Math.max(tp, ...ends.filter((r) => speechIn(r.x) > 0).map((r) => r.e));
+          return Math.max(speechEnd, ...ends.filter((r) => speechIn(r.x) === 0 && (r.x.t === "walk" || r.x.t === "enter" || r.x.t === "seq" || r.x.t === "par")).map((r) => r.e));
+        }
+        return Math.max(t, ...ends.map((r) => r.e));
       }
       case "seq": {
         let tt = t;
